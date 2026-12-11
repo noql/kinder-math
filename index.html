@@ -1,0 +1,683 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1, user-scalable=no" />
+<title>Critter Math!</title>
+<style>
+  :root {
+    --sky-1: #ffe9a8;
+    --sky-2: #ffc2d1;
+    --grass: #8fd79b;
+    --ink: #2a2140;
+    --card: #ffffff;
+    --accent: #ff7a59;
+    --accent-2: #4ea8de;
+    --gold: #ffcf3f;
+    --purple: #c77dff;
+    --green: #70c17a;
+  }
+  * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; user-select: none; }
+  html, body {
+    margin: 0; height: 100%; overflow: hidden;
+    font-family: "Comic Sans MS", "Chalkboard SE", "Baloo 2", system-ui, sans-serif;
+    color: var(--ink);
+    background: linear-gradient(180deg, var(--sky-1), var(--sky-2) 65%, var(--grass) 65%, var(--grass));
+    touch-action: manipulation;
+  }
+  #app { position: relative; width: 100vw; height: 100vh; overflow: hidden; }
+
+  .topbar {
+    position: absolute; top: 12px; left: 12px; right: 12px;
+    display: flex; justify-content: space-between; align-items: center;
+    z-index: 5; pointer-events: none;
+  }
+  .stars {
+    background: #fff8dc; border: 3px solid var(--gold); border-radius: 999px;
+    padding: 6px 14px; font-size: 22px; font-weight: 800;
+    box-shadow: 0 4px 0 #e0b800;
+  }
+  .btn {
+    pointer-events: auto;
+    background: var(--card); border: 3px solid var(--ink); border-radius: 999px;
+    padding: 10px 18px; font-size: 20px; font-weight: 800; cursor: pointer;
+    box-shadow: 0 4px 0 var(--ink); color: var(--ink);
+  }
+  .btn:active { transform: translateY(2px); box-shadow: 0 2px 0 var(--ink); }
+  .btn.primary { background: var(--accent); color: #fff; }
+  .btn.good { background: var(--accent-2); color: #fff; }
+
+  .screen {
+    position: absolute; inset: 0;
+    display: flex; flex-direction: column; align-items: center;
+    padding: 70px 20px 20px; gap: 14px; overflow-y: auto;
+  }
+  .hidden { display: none !important; }
+
+  /* ---------- Home ---------- */
+  .title {
+    font-size: clamp(32px, 6vw, 60px);
+    font-weight: 900; text-align: center; line-height: 1;
+    text-shadow: 0 4px 0 #fff, 0 6px 0 rgba(0,0,0,0.15);
+  }
+  .subtitle { font-size: clamp(16px, 2vw, 22px); font-weight: 700; opacity: 0.8; text-align: center; }
+  .tier { width: min(960px, 96vw); margin-top: 8px; }
+  .tier h2 {
+    margin: 10px 0 8px; font-size: 24px; font-weight: 900;
+    display: inline-block; padding: 4px 16px; border-radius: 999px;
+    border: 3px solid var(--ink); background: #fff; box-shadow: 0 4px 0 var(--ink);
+  }
+  .tier.beginner h2 { background: #c8f7c5; }
+  .tier.intermediate h2 { background: #ffe29a; }
+  .tier.expert h2 { background: #ffb3c7; }
+  .cards {
+    display: grid; grid-template-columns: repeat(auto-fill, minmax(170px, 1fr));
+    gap: 12px; margin-top: 6px;
+  }
+  .mod-btn {
+    background: var(--card); border: 4px solid var(--ink); border-radius: 20px;
+    padding: 14px 10px; font-size: 18px; font-weight: 800; cursor: pointer;
+    box-shadow: 0 5px 0 var(--ink);
+    display: flex; flex-direction: column; align-items: center; gap: 6px;
+    min-height: 100px;
+  }
+  .mod-btn:active { transform: translateY(3px); box-shadow: 0 2px 0 var(--ink); }
+  .mod-btn .emoji { font-size: 38px; }
+
+  /* ---------- Play shared ---------- */
+  .prompt {
+    font-size: clamp(24px, 3.5vw, 40px); font-weight: 900; text-align: center;
+    background: #ffffffdd; padding: 10px 22px; border-radius: 22px;
+    border: 4px solid var(--ink); box-shadow: 0 5px 0 var(--ink);
+    max-width: 92vw;
+  }
+  .playfield {
+    flex: 1; width: min(900px, 96vw); position: relative;
+    background: #ffffff55; border: 4px dashed #ffffffaa; border-radius: 28px;
+    overflow: hidden; min-height: 300px;
+  }
+  .counter {
+    position: absolute; bottom: 14px; left: 50%; transform: translateX(-50%);
+    background: #fff; border: 4px solid var(--ink); border-radius: 18px;
+    padding: 6px 18px; font-size: 28px; font-weight: 900;
+    box-shadow: 0 4px 0 var(--ink);
+  }
+
+  /* Tap-to-count critters */
+  .critter {
+    position: absolute; font-size: 48px; cursor: pointer;
+    transition: transform 160ms ease;
+    filter: drop-shadow(0 4px 2px rgba(0,0,0,0.2));
+  }
+  .critter.counted { transform: scale(0.85); filter: grayscale(0.4) brightness(1.1) drop-shadow(0 0 10px #ffd84a); }
+  .critter:active { transform: scale(0.75) rotate(-8deg); }
+  .bubble {
+    position: absolute; font-size: 40px; font-weight: 900; color: var(--accent);
+    pointer-events: none; animation: pop 600ms ease forwards;
+    text-shadow: 0 2px 0 #fff, 0 4px 0 rgba(0,0,0,0.15);
+  }
+  @keyframes pop {
+    0% { transform: translate(-50%, -50%) scale(0.5); opacity: 0; }
+    30% { opacity: 1; transform: translate(-50%, -80%) scale(1.3); }
+    100% { transform: translate(-50%, -140%) scale(1); opacity: 0; }
+  }
+
+  /* MC round */
+  .visual {
+    display: flex; align-items: center; justify-content: center; gap: 10px;
+    flex-wrap: wrap; width: 100%; padding: 16px;
+    font-size: clamp(28px, 4.5vw, 48px); min-height: 160px;
+  }
+  .group {
+    background: #ffffffaa; border: 3px dashed #ffffffcc; border-radius: 18px;
+    padding: 10px 14px; display: flex; flex-wrap: wrap; justify-content: center;
+    gap: 2px; max-width: 42vw;
+  }
+  .plus, .eq { font-weight: 900; font-size: clamp(32px, 5vw, 56px); color: var(--ink); }
+  .group .extra { animation: wiggle 900ms infinite; }
+  @keyframes wiggle {
+    0%,100% { transform: translateY(0) rotate(-6deg); }
+    50% { transform: translateY(-6px) rotate(6deg); }
+  }
+  .hint {
+    text-align: center; font-size: clamp(16px, 2vw, 22px); font-weight: 700;
+    background: #fff6; padding: 6px 14px; border-radius: 14px;
+    border: 2px dashed #0002; margin-top: -4px;
+  }
+  .choices {
+    display: grid; grid-template-columns: repeat(4, 1fr); gap: 12px;
+    width: min(680px, 92vw); margin-top: 6px;
+  }
+  .choice {
+    background: #fff; border: 4px solid var(--ink); border-radius: 20px;
+    padding: 18px 0; font-size: 34px; font-weight: 900;
+    box-shadow: 0 5px 0 var(--ink); cursor: pointer;
+  }
+  .choice:active { transform: translateY(3px); box-shadow: 0 2px 0 var(--ink); }
+  .choice.wrong { animation: shake 400ms; background: #ffd1d1; }
+  .choice.right { background: #c8f7c5; }
+  @keyframes shake {
+    0%,100% { transform: translateX(0); }
+    25% { transform: translateX(-10px); }
+    75% { transform: translateX(10px); }
+  }
+
+  /* Ten frame */
+  .tenframe {
+    display: grid; grid-template-columns: repeat(5, 46px);
+    grid-template-rows: repeat(2, 46px);
+    gap: 4px; padding: 6px;
+    background: #fff; border: 4px solid var(--ink); border-radius: 14px;
+    box-shadow: 0 4px 0 var(--ink);
+  }
+  .cell {
+    border: 2px solid var(--ink); border-radius: 8px;
+    display: flex; align-items: center; justify-content: center;
+    background: #fafafa;
+  }
+  .cell.filled { background: #ffcf3f; }
+  .cell.filled::after { content: "●"; font-size: 28px; color: var(--ink); }
+
+  /* Win overlay */
+  .win {
+    position: absolute; inset: 0; display: flex; align-items: center; justify-content: center;
+    background: #00000055; z-index: 10;
+  }
+  .win-card {
+    background: #fff; border: 5px solid var(--ink); border-radius: 28px;
+    padding: 24px 28px; text-align: center; box-shadow: 0 10px 0 var(--ink);
+    animation: popin 300ms ease; max-width: 92vw;
+  }
+  @keyframes popin { from { transform: scale(0.5); opacity: 0; } to { transform: scale(1); opacity: 1; } }
+  .win-title { font-size: clamp(28px, 4.5vw, 48px); font-weight: 900; margin: 0 0 8px; }
+  .win-sub { font-size: 20px; margin: 0 0 16px; }
+  .win-row { display: flex; gap: 10px; justify-content: center; flex-wrap: wrap; }
+
+  .confetti { position: absolute; width: 10px; height: 14px; top: -20px; animation: fall linear forwards; }
+  @keyframes fall { to { transform: translateY(110vh) rotate(720deg); } }
+
+  @media (max-width: 480px) {
+    .choices { grid-template-columns: repeat(2, 1fr); }
+    .choice { font-size: 28px; padding: 14px 0; }
+  }
+</style>
+</head>
+<body>
+<div id="app">
+
+  <div class="topbar">
+    <div class="stars" id="stars">⭐ 0</div>
+    <button class="btn" id="homeBtn" style="display:none">🏠 Home</button>
+  </div>
+
+  <!-- Home screen -->
+  <section class="screen" id="homeScreen">
+    <div class="title">🎪 Critter Math! 🎪</div>
+    <div class="subtitle">Pick a game and have fun!</div>
+
+    <div class="tier beginner">
+      <h2>🌱 Beginner</h2>
+      <div class="cards" id="tier-beginner"></div>
+    </div>
+    <div class="tier intermediate">
+      <h2>🌳 Intermediate</h2>
+      <div class="cards" id="tier-intermediate"></div>
+    </div>
+    <div class="tier expert">
+      <h2>🚀 Expert</h2>
+      <div class="cards" id="tier-expert"></div>
+    </div>
+  </section>
+
+  <!-- Count-type play screen -->
+  <section class="screen hidden" id="countScreen">
+    <div class="prompt" id="countPrompt">Tap all the ducks!</div>
+    <div class="playfield" id="countField">
+      <div class="counter" id="counter">0</div>
+    </div>
+  </section>
+
+  <!-- MC-type play screen -->
+  <section class="screen hidden" id="mcScreen">
+    <div class="prompt" id="mcPrompt">3 + 3 = ?</div>
+    <div class="visual" id="mcVisual"></div>
+    <div class="hint hidden" id="mcHint"></div>
+    <div class="choices" id="mcChoices"></div>
+  </section>
+
+</div>
+
+<script>
+(() => {
+  // ---------- Data ----------
+  const ANIMALS = [
+    { emoji: "🐥", name: "chicks" },
+    { emoji: "🐸", name: "frogs" },
+    { emoji: "🐢", name: "turtles" },
+    { emoji: "🐝", name: "bees" },
+    { emoji: "🐞", name: "ladybugs" },
+    { emoji: "🐶", name: "puppies" },
+    { emoji: "🐱", name: "kittens" },
+    { emoji: "🐰", name: "bunnies" },
+    { emoji: "🦆", name: "ducks" },
+    { emoji: "🐠", name: "fish" },
+    { emoji: "🦋", name: "butterflies" },
+    { emoji: "🐘", name: "elephants" },
+  ];
+  const $ = (id) => document.getElementById(id);
+  const randInt = (lo, hi) => lo + Math.floor(Math.random() * (hi - lo + 1));
+  const pick = (arr) => arr[Math.floor(Math.random() * arr.length)];
+  const shuffle = (arr) => { const a = arr.slice(); for (let i=a.length-1;i>0;i--){const j=Math.floor(Math.random()*(i+1));[a[i],a[j]]=[a[j],a[i]];} return a; };
+
+  // ---------- Audio ----------
+  let audioCtx = null;
+  const ensureAudio = () => {
+    if (!audioCtx) { try { audioCtx = new (window.AudioContext||window.webkitAudioContext)(); } catch(e){} }
+    if (audioCtx && audioCtx.state === "suspended") audioCtx.resume();
+  };
+  const tone = (freq, dur=0.18, type="sine", vol=0.25) => {
+    if (!audioCtx) return;
+    const o = audioCtx.createOscillator(), g = audioCtx.createGain();
+    o.type = type; o.frequency.value = freq; g.gain.value = 0;
+    g.gain.linearRampToValueAtTime(vol, audioCtx.currentTime + 0.01);
+    g.gain.exponentialRampToValueAtTime(0.001, audioCtx.currentTime + dur);
+    o.connect(g).connect(audioCtx.destination);
+    o.start(); o.stop(audioCtx.currentTime + dur + 0.02);
+  };
+  const countChime = (n) => tone(440 * Math.pow(2, (n-1)/12), 0.15, "triangle", 0.3);
+  const rightSound = () => { tone(660,0.12,"triangle",0.3); setTimeout(()=>tone(990,0.18,"triangle",0.3),100); };
+  const wrongSound = () => tone(180, 0.22, "sawtooth", 0.2);
+  const fanfare = () => [523,659,784,1046].forEach((f,i)=>setTimeout(()=>tone(f,0.25,"triangle",0.3),i*140));
+
+  // ---------- State ----------
+  const state = { stars: 0, module: null, problem: null, locked: false };
+
+  // ---------- Modules ----------
+  // Each gen() returns a problem spec:
+  //  { type:'count', target, animal }
+  //  { type:'mc', promptText, visualHTML, hint?, answer, choices }
+
+  function genCount(max) {
+    return () => ({
+      type: "count",
+      target: randInt(1, max),
+      animal: pick(ANIMALS),
+    });
+  }
+
+  function groupHTML(n, emoji, highlightLastK = 0) {
+    let s = "";
+    for (let i = 0; i < n; i++) {
+      const cls = (i >= n - highlightLastK) ? "extra" : "";
+      s += `<span class="${cls}">${emoji}</span>`;
+    }
+    return `<div class="group">${s}</div>`;
+  }
+
+  function mcChoicesAround(answer, maxN) {
+    const set = new Set([answer]);
+    while (set.size < 4) {
+      const d = randInt(-3, 3);
+      const c = answer + d;
+      if (c >= 0 && c <= maxN + 2 && c !== answer) set.add(c);
+    }
+    return shuffle([...set]);
+  }
+
+  function genHowMany() {
+    const n = randInt(1, 10);
+    const a = pick(ANIMALS);
+    return {
+      type: "mc",
+      promptText: `How many ${a.name}?`,
+      visualHTML: groupHTML(n, a.emoji),
+      answer: n,
+      choices: mcChoicesAround(n, 10),
+    };
+  }
+
+  function genAdd(maxSum) {
+    return () => {
+      const a = randInt(1, Math.max(1, maxSum - 1));
+      const b = randInt(1, maxSum - a);
+      const animal = pick(ANIMALS);
+      const animal2 = pick(ANIMALS.filter(x => x.emoji !== animal.emoji));
+      return {
+        type: "mc",
+        promptText: `${a} + ${b} = ?`,
+        visualHTML:
+          groupHTML(a, animal.emoji) +
+          `<span class="plus">+</span>` +
+          groupHTML(b, animal2.emoji) +
+          `<span class="eq">=</span><span class="plus">?</span>`,
+        answer: a + b,
+        choices: mcChoicesAround(a + b, maxSum),
+      };
+    };
+  }
+
+  function genDoubles(max) {
+    return () => {
+      const n = randInt(1, max);
+      const animal = pick(ANIMALS);
+      return {
+        type: "mc",
+        promptText: `${n} + ${n} = ?`,
+        visualHTML:
+          groupHTML(n, animal.emoji) +
+          `<span class="plus">+</span>` +
+          groupHTML(n, animal.emoji) +
+          `<span class="eq">=</span><span class="plus">?</span>`,
+        hint: `Doubles are easy — same number twice!`,
+        answer: n + n,
+        choices: mcChoicesAround(n + n, max * 2),
+      };
+    };
+  }
+
+  function genNearDoubles() {
+    // a + (a+1), teach: a+a then +1. Cap sum at 10.
+    return () => {
+      const a = randInt(1, 4);           // 1+2=3 ... 4+5=9, all ≤ 10
+      const b = a + 1;
+      const animal = pick(ANIMALS);
+      return {
+        type: "mc",
+        promptText: `${a} + ${b} = ?`,
+        visualHTML:
+          groupHTML(a, animal.emoji) +
+          `<span class="plus">+</span>` +
+          groupHTML(b, animal.emoji, 1) +
+          `<span class="eq">=</span><span class="plus">?</span>`,
+        hint: `Think: ${a} + ${a} = ${a+a}, and one more makes ${a+b}!`,
+        answer: a + b,
+        choices: mcChoicesAround(a + b, 10),
+      };
+    };
+  }
+
+  function genSubtract() {
+    // Within 10: a - b where a ≤ 10, b ≤ a
+    return () => {
+      const a = randInt(2, 10);
+      const b = randInt(1, a);
+      const animal = pick(ANIMALS);
+      // Show 'a' critters, mark last 'b' as "going away" (wiggle)
+      return {
+        type: "mc",
+        promptText: `${a} − ${b} = ?`,
+        visualHTML: groupHTML(a, animal.emoji, b) +
+                    `<span class="eq">=</span><span class="plus">?</span>`,
+        hint: `Start with ${a}. Take away the ${b} wiggly one${b>1?'s':''}.`,
+        answer: a - b,
+        choices: mcChoicesAround(a - b, 10),
+      };
+    };
+  }
+
+  function genMissingAddend() {
+    // a + ? = total, total ≤ 10
+    return () => {
+      const total = randInt(3, 10);
+      const a = randInt(1, total - 1);
+      const b = total - a;
+      const animal = pick(ANIMALS);
+      return {
+        type: "mc",
+        promptText: `${a} + ? = ${total}`,
+        visualHTML: groupHTML(a, animal.emoji) +
+                    `<span class="plus">+</span>` +
+                    `<div class="group" style="color:#aaa;font-weight:900;font-size:40px">?</div>` +
+                    `<span class="eq">=</span><span class="plus">${total}</span>`,
+        hint: `How many more ${animal.name} do we need to make ${total}?`,
+        answer: b,
+        choices: mcChoicesAround(b, 10),
+      };
+    };
+  }
+
+  function tenFrameHTML(filled) {
+    let cells = "";
+    for (let i = 0; i < 10; i++) {
+      cells += `<div class="cell ${i < filled ? 'filled' : ''}"></div>`;
+    }
+    return `<div class="tenframe">${cells}</div>`;
+  }
+
+  function genMake10() {
+    return () => {
+      const a = randInt(1, 9);
+      const b = 10 - a;
+      return {
+        type: "mc",
+        promptText: `${a} + ? = 10`,
+        visualHTML: tenFrameHTML(a),
+        hint: `The frame holds 10. How many empty spots?`,
+        answer: b,
+        choices: mcChoicesAround(b, 10),
+      };
+    };
+  }
+
+  function genMake10Fast() {
+    return () => {
+      const a = randInt(1, 9);
+      const b = 10 - a;
+      return {
+        type: "mc",
+        promptText: `${a} + ? = 10`,
+        visualHTML: `<div style="font-size:72px;font-weight:900;color:var(--purple)">${a} + ❓ = 10</div>`,
+        answer: b,
+        choices: mcChoicesAround(b, 10),
+      };
+    };
+  }
+
+  const MODULES = [
+    // Beginner — numbers to 10
+    { id: "count10",  tier: "beginner",     emoji: "🐥", title: "Count 1–10",   gen: genCount(10) },
+    { id: "howmany",  tier: "beginner",     emoji: "🐰", title: "How Many?",    gen: genHowMany },
+    // Intermediate — add within 10
+    { id: "add10",    tier: "intermediate", emoji: "🐻", title: "Add to 10",    gen: genAdd(10) },
+    { id: "doubles",  tier: "intermediate", emoji: "🐼", title: "Doubles to 10", gen: genDoubles(5) },
+    { id: "make10",   tier: "intermediate", emoji: "🦊", title: "Make 10",      gen: genMake10() },
+    // Expert — strategies within 10
+    { id: "neardoubles", tier: "expert", emoji: "🐧", title: "Near Doubles",    gen: genNearDoubles() },
+    { id: "subtract",    tier: "expert", emoji: "🦉", title: "Subtract from 10", gen: genSubtract() },
+    { id: "missing",     tier: "expert", emoji: "🐯", title: "Missing Number",  gen: genMissingAddend() },
+    { id: "make10fast",  tier: "expert", emoji: "🦄", title: "Make 10 Fast",    gen: genMake10Fast() },
+  ];
+
+  // ---------- Home render ----------
+  const homeScreen = $("homeScreen");
+  const countScreen = $("countScreen");
+  const mcScreen = $("mcScreen");
+  const starsEl = $("stars");
+  const homeBtn = $("homeBtn");
+
+  function renderHome() {
+    ["beginner","intermediate","expert"].forEach(t => {
+      const host = $("tier-" + t);
+      host.innerHTML = "";
+      MODULES.filter(m => m.tier === t).forEach(m => {
+        const b = document.createElement("button");
+        b.className = "mod-btn";
+        b.innerHTML = `<span class="emoji">${m.emoji}</span><span>${m.title}</span>`;
+        b.addEventListener("click", () => { ensureAudio(); startModule(m); });
+        host.appendChild(b);
+      });
+    });
+  }
+  renderHome();
+
+  homeBtn.addEventListener("click", goHome);
+
+  function goHome() {
+    countScreen.classList.add("hidden");
+    mcScreen.classList.add("hidden");
+    homeScreen.classList.remove("hidden");
+    homeBtn.style.display = "none";
+    clearCountField(); clearWin();
+  }
+
+  // ---------- Start / next ----------
+  function startModule(mod) {
+    state.module = mod;
+    homeScreen.classList.add("hidden");
+    homeBtn.style.display = "inline-block";
+    nextProblem();
+  }
+  function nextProblem() {
+    clearWin();
+    state.problem = state.module.gen();
+    state.locked = false;
+    if (state.problem.type === "count") renderCount();
+    else renderMC();
+  }
+
+  // ---------- Count round ----------
+  const countField = $("countField");
+  const counterEl = $("counter");
+  const countPrompt = $("countPrompt");
+  const countState = { counted: 0 };
+
+  function clearCountField() {
+    [...countField.querySelectorAll(".critter, .bubble")].forEach(el => el.remove());
+  }
+
+  function renderCount() {
+    mcScreen.classList.add("hidden");
+    countScreen.classList.remove("hidden");
+    countState.counted = 0;
+    counterEl.textContent = "0";
+    countPrompt.textContent = `Tap all the ${state.problem.animal.name}!`;
+    clearCountField();
+    const rect = countField.getBoundingClientRect();
+    const pad = 36;
+    const used = [];
+    for (let i = 0; i < state.problem.target; i++) {
+      let x, y, tries = 0;
+      do {
+        x = randInt(pad, rect.width - pad);
+        y = randInt(pad + 20, rect.height - pad - 60);
+        tries++;
+      } while (tries < 30 && used.some(p => Math.hypot(p.x-x, p.y-y) < 62));
+      used.push({x,y});
+      const el = document.createElement("div");
+      el.className = "critter";
+      el.textContent = state.problem.animal.emoji;
+      el.style.left = (x-24) + "px";
+      el.style.top  = (y-24) + "px";
+      el.style.transform = `rotate(${randInt(-12,12)}deg)`;
+      const tap = (e) => { if (e) e.preventDefault(); countTap(el, x, y); };
+      el.addEventListener("click", tap);
+      el.addEventListener("touchstart", tap, { passive:false });
+      countField.appendChild(el);
+    }
+  }
+
+  function countTap(el, x, y) {
+    if (state.locked || el.classList.contains("counted")) return;
+    el.classList.add("counted");
+    countState.counted++;
+    counterEl.textContent = String(countState.counted);
+    countChime(countState.counted);
+    const b = document.createElement("div");
+    b.className = "bubble"; b.textContent = countState.counted;
+    b.style.left = x + "px"; b.style.top = y + "px";
+    countField.appendChild(b);
+    setTimeout(() => b.remove(), 650);
+    if (countState.counted === state.problem.target) {
+      state.locked = true;
+      setTimeout(() => winScreen(`You counted ${state.problem.target} ${state.problem.animal.name}!`), 450);
+    }
+  }
+
+  // ---------- MC round ----------
+  const mcPrompt = $("mcPrompt");
+  const mcVisual = $("mcVisual");
+  const mcHint = $("mcHint");
+  const mcChoices = $("mcChoices");
+
+  function renderMC() {
+    countScreen.classList.add("hidden");
+    mcScreen.classList.remove("hidden");
+    const p = state.problem;
+    mcPrompt.textContent = p.promptText;
+    mcVisual.innerHTML = p.visualHTML;
+    if (p.hint) { mcHint.textContent = p.hint; mcHint.classList.remove("hidden"); }
+    else { mcHint.classList.add("hidden"); }
+    mcChoices.innerHTML = "";
+    p.choices.forEach(n => {
+      const b = document.createElement("button");
+      b.className = "choice";
+      b.textContent = n;
+      b.addEventListener("click", () => mcPick(b, n));
+      mcChoices.appendChild(b);
+    });
+  }
+
+  function mcPick(btn, n) {
+    if (state.locked) return;
+    if (n === state.problem.answer) {
+      state.locked = true;
+      btn.classList.add("right");
+      rightSound();
+      setTimeout(() => winScreen(`${state.problem.promptText.replace("?", state.problem.answer)}`), 500);
+    } else {
+      btn.classList.add("wrong");
+      wrongSound();
+      setTimeout(() => btn.classList.remove("wrong"), 450);
+    }
+  }
+
+  // ---------- Win ----------
+  function clearWin() {
+    const w = document.querySelector(".win");
+    if (w) w.remove();
+  }
+  function winScreen(message) {
+    state.stars++;
+    starsEl.textContent = `⭐ ${state.stars}`;
+    fanfare(); confetti();
+    const overlay = document.createElement("div");
+    overlay.className = "win";
+    overlay.innerHTML = `
+      <div class="win-card">
+        <h1 class="win-title">🎉 Yay!</h1>
+        <p class="win-sub">${message}</p>
+        <div class="win-row">
+          <button class="btn good" id="againBtn">Next ▶</button>
+          <button class="btn" id="winHome">🏠 Home</button>
+        </div>
+      </div>`;
+    $("app").appendChild(overlay);
+    overlay.querySelector("#againBtn").addEventListener("click", () => { overlay.remove(); nextProblem(); });
+    overlay.querySelector("#winHome").addEventListener("click", () => { overlay.remove(); goHome(); });
+  }
+
+  function confetti() {
+    const colors = ["#ff7a59","#4ea8de","#ffcf3f","#8fd79b","#c77dff"];
+    for (let i = 0; i < 50; i++) {
+      const c = document.createElement("div");
+      c.className = "confetti";
+      c.style.left = Math.random() * 100 + "vw";
+      c.style.background = colors[i % colors.length];
+      c.style.animationDuration = (1.2 + Math.random()*1.5) + "s";
+      c.style.transform = `rotate(${Math.random()*360}deg)`;
+      document.body.appendChild(c);
+      setTimeout(() => c.remove(), 3000);
+    }
+  }
+
+  // Resize: rebuild count scatter so critters stay in bounds
+  let rt;
+  window.addEventListener("resize", () => {
+    if (countScreen.classList.contains("hidden")) return;
+    clearTimeout(rt);
+    rt = setTimeout(renderCount, 200);
+  });
+})();
+</script>
+</body>
+</html>
